@@ -19,6 +19,7 @@ Toàn bộ 100 món quà được dựng bằng code three.js trong `gifts.js` (
 - `?gallery&page=0` … `page=4` : xem 20 món một trang
 - `?cam=back` : mở camera sau
 - `?handy=-0.2` : (cùng `?demo`) đặt tay giả lập thấp hơn để thử vị trí thiệp
+- `?nointro` : bỏ qua intro mèo t90 (tự bỏ qua khi có `?demo`, `?gallery`, `?autostart`) · `?introauto` : intro tự chạy không cần chạm
 - `?debug` : biến `window.__ar` để kiểm tra, `__ar.advance(giây)` tua nhanh kịch bản
 
 ## Kỹ thuật
