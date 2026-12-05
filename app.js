@@ -332,7 +332,7 @@ async function initScene() {
   ovScene = new THREE.Scene();
   ovCam = new THREE.OrthographicCamera(-1, 1, 1, -1, -10, 10);
 
-  particles = new Particles(900);
+  particles = new Particles(2200);
   scene.add(particles.points);
   snow = new Snow(160);
   ovScene.add(snow.points);
@@ -498,7 +498,7 @@ class Particles {
           alpha[i] = Math.min(1, u * 4);
         } else {
           pos[k] = tx; pos[k + 1] = ty; pos[k + 2] = tz;
-          alpha[i] = 0.75 + 0.25 * Math.sin(this.time * 9 + i * 1.7);
+          alpha[i] = 0.85 + 0.15 * Math.sin(this.time * 9 + i * 1.7);
         }
         continue;
       }
@@ -587,7 +587,7 @@ class GiftBox {
     // vòng sáng dưới món quà
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 64), new THREE.MeshBasicMaterial({ color: 0xffd58a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
     this.ring.rotation.x = -Math.PI / 2; this.tilt.add(this.ring);
-    this.targets = this.makeTargets(420);
+    this.targets = this.makeTargets(62);
     this.targetsWorld = new Float32Array(this.targets.length * 3);
     this.build(PALETTES[0]);
   }
@@ -600,14 +600,20 @@ class GiftBox {
     const LT = [[-L, ly, -L], [L, ly, -L], [L, ly, L], [-L, ly, L]];
     for (let i = 0; i < 4; i++) edges.push([LT[i], LT[(i + 1) % 4]]);
     edges.push([[0, ly, -L], [0, ly, L]], [[-L, ly, 0], [L, ly, 0]]); // dải ruy băng trên nắp
-    const out = [];
-    for (let i = 0; i < n; i++) {
-      if (i % 9 === 8) { // nơ
-        const a = Math.random() * Math.PI * 2, s = Math.random() < 0.5 ? -1 : 1;
-        out.push(new THREE.Vector3(s * (0.16 + Math.cos(a) * 0.13), ly + 0.12 + Math.sin(a) * 0.09, 0)); continue;
+    // rải hạt đều dọc từng cạnh (dày ~60 hạt mỗi cạnh) + dồn thêm ở các góc để thấy rõ hình hộp
+    const out = [], D = n;
+    const line = (a, b, dens) => {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), c = Math.max(2, Math.round(len * dens));
+      for (let k = 0; k < c; k++) {
+        const u = (k + 0.5 + (Math.random() - 0.5) * 0.3) / c, j = 0.006;
+        out.push(new THREE.Vector3(a[0] + (b[0] - a[0]) * u + (Math.random() - 0.5) * j, a[1] + (b[1] - a[1]) * u + (Math.random() - 0.5) * j, a[2] + (b[2] - a[2]) * u + (Math.random() - 0.5) * j));
       }
-      const [a, b] = edges[i % edges.length], u = Math.random();
-      out.push(new THREE.Vector3(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u));
+    };
+    edges.forEach(([a, b], i) => line(a, b, i >= edges.length - 2 ? D * 0.55 : D));
+    [...B, ...T, ...LT].forEach((c) => { for (let k = 0; k < 5; k++) out.push(new THREE.Vector3(c[0] + (Math.random() - 0.5) * 0.02, c[1] + (Math.random() - 0.5) * 0.02, c[2] + (Math.random() - 0.5) * 0.02)); });
+    for (let k = 0; k < 70; k++) { // nơ: 2 vòng elip
+      const s = k % 2 ? -1 : 1, a = (k / 70) * Math.PI * 4;
+      out.push(new THREE.Vector3(s * (0.16 + Math.cos(a) * 0.14), ly + 0.12 + Math.sin(a) * 0.09, 0));
     }
     return out;
   }
@@ -917,7 +923,7 @@ function spawnGather() {
     const sw = (Math.random() < 0.5 ? -1 : 1) * R * (0.35 + Math.random() * 0.4);
     const mx = (sx + tw[tk]) / 2 - Math.sin(a) * sw, my = (sy + tw[tk + 1]) / 2 + Math.cos(a) * sw;
     const delay = Math.pow(Math.random(), 0.8) * (DUR.gather - 1.05);
-    particles.seek(sx, sy, sz, mx, my, 0, i, delay, 0.75 + Math.random() * 0.35, 9 + Math.random() * 12, pick([C.gold, C.gold, C.white, C.amber, C.red, C.green]));
+    particles.seek(sx, sy, sz, mx, my, 0, i, delay, 0.75 + Math.random() * 0.35, 6 + Math.random() * 6, pick([C.gold, C.gold, C.white, C.white, C.amber, C.red, C.green]));
   }
 }
 
@@ -1003,7 +1009,7 @@ function updateVisuals(dt, visible) {
 
   // khung sáng
   let lineO = 0;
-  if (P === 'gather') lineO = clamp01((t - 0.9) / (DUR.gather - 0.9)) * 0.9;
+  if (P === 'gather') lineO = clamp01((t - 0.7) / (DUR.gather - 0.7));
   else if (P === 'form') lineO = 0.9 * (1 - t / DUR.form);
   gb.lineMat.opacity = lineO * a;
   gb.lines.visible = gb.lineMat.opacity > 0.01;
