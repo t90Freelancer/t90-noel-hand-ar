@@ -33,6 +33,11 @@ async function init(base) {
   let delegate = 'GPU';
   try { landmarker = await HandLandmarker.createFromOptions(fileset, opts('GPU')); }
   catch (e) { delegate = 'CPU'; landmarker = await HandLandmarker.createFromOptions(fileset, opts('CPU')); }
+  // chạy thử vài khung trống để GPU biên dịch xong trước khi bật camera (tránh giật lúc đầu)
+  try {
+    const oc = new OffscreenCanvas(320, 240); const g = oc.getContext('2d'); g.fillStyle = '#777'; g.fillRect(0, 0, 320, 240);
+    for (let i = 0; i < 3; i++) landmarker.detectForVideo(oc, i + 1);
+  } catch (e) { /* bỏ qua */ }
   postMessage({ type: 'ready', delegate });
 }
 

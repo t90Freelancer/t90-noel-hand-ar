@@ -1,6 +1,7 @@
 // Hộp quà Noel AR · t90 — hand tracking (MediaPipe) + three.js
 import * as THREE from './lib/three.module.js';
 import { GIFTS, buildGift, disposeGift } from './gifts.js';
+import { TreeFX } from './fx.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -14,16 +15,20 @@ const SPEED = Math.max(0.05, +(params.get('speed') || 1)); // ?speed=0.25 : ch�
 /* ------------------------------------------------------------------ */
 let modelReady = false, modelProgress = 0, modelError = false;
 const detector = { mode: null, worker: null, busy: false, landmarker: null, busySince: 0 };
-const loadBar = $('loadBar'), loadText = $('loadText');
+const loadText = $('loadText');
 
+// cây thông hạt sáng ở màn chào: đèn sáng dần theo tiến độ tải bộ nhận diện
+const heroFx = new TreeFX($('heroTree'), { snow: 0, lights: 130 });
+const bgFx = new TreeFX($('landSnow'), { tree: false, snow: 90 });
+heroFx.start(); bgFx.start();
+const loadFx = new TreeFX($('loadTree'), { snow: 50, lights: 120, treeTop: 0.1, treeBottom: 0.9 });
 function setModelProgress(p, text) {
-  modelProgress = p;
-  loadBar.style.width = (p * 100).toFixed(0) + '%';
+  modelProgress = p; heroFx.setProgress(p);
   if (text) loadText.textContent = text;
 }
 function modelDone(mode) {
   detector.mode = mode; modelReady = true;
-  setModelProgress(1, 'Sẵn sàng');
+  setModelProgress(1, 'Cây thông đã sáng đèn, sẵn sàng mở quà!');
   $('loadBox').classList.add('done');
 }
 function modelFail(e) {
@@ -58,6 +63,7 @@ async function loadModelMain() {
     });
     try { detector.landmarker = await HandLandmarker.createFromOptions(fileset, opts('GPU')); }
     catch (e) { detector.landmarker = await HandLandmarker.createFromOptions(fileset, opts('CPU')); }
+    try { const c = document.createElement('canvas'); c.width = 320; c.height = 240; c.getContext('2d').fillRect(0, 0, 320, 240); detector.landmarker.detectForVideo(c, 1); } catch (e) {}
     modelDone('main');
   } catch (e) { modelFail(e); }
 }
@@ -167,14 +173,16 @@ $('startBtn').addEventListener('click', async () => {
   $('startBtn').disabled = true;
   sfx.init(); if (sfx.ctx?.state === 'suspended') sfx.ctx.resume();
   show('ar');
-  arLoading.cam = true; updateArLoad();
+  arLoading.cam = true; updateArLoad(true);
+  // dựng đồ họa song song với lúc chờ camera, để khi hiện camera là đã mượt
+  const sceneP = initScene();
   try {
     if (!DEMO && !GALLERY) {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('nocam');
       await startCamera();
     }
     arLoading.cam = false;
-    await initScene();
+    await sceneP;
   } catch (e) {
     $('arLoad').hidden = true;
     console.error(e);
@@ -237,9 +245,9 @@ function loadImg(url) { return new Promise((res, rej) => { const i = new Image()
 const PALETTES = [
   { wrap: '#c8102e', pat: '#e23a52', rib: '#f3c252', rib2: '#b9851f' },
   { wrap: '#17663a', pat: '#23804b', rib: '#f3c252', rib2: '#b9851f' },
-  { wrap: '#24150c', pat: '#3b2516', rib: '#e8a33d', rib2: '#a86d17' }, // màu t90
-  { wrap: '#fff3dc', pat: '#f0dcb8', rib: '#c8102e', rib2: '#8c0a1f' },
-  { wrap: '#e8a33d', pat: '#f2bb60', rib: '#c8102e', rib2: '#8c0a1f' },
+  { wrap: '#f7fbff', pat: '#dbe8f5', rib: '#d4243b', rib2: '#8c0a1f' },
+  { wrap: '#f5c451', pat: '#ffd877', rib: '#d4243b', rib2: '#8c0a1f' },
+  { wrap: '#7a1fa2', pat: '#9136bd', rib: '#f5c451', rib2: '#b9851f' },
   { wrap: '#1c3f8f', pat: '#2a55b0', rib: '#f3f6ff', rib2: '#aab4cc' },
 ];
 function wrapTex(pal, cross) {
@@ -270,11 +278,12 @@ let renderer, bgScene, bgCam, bgMat, scene, cam, ovScene, ovCam, W = 1, H = 1, P
 let particles, snow, giftBox, rays, halo, ring, card, logoSprite, flashMesh;
 let started = false, sceneReady = false;
 const arLoading = { cam: false };
+let warmFrames = 0, arLoadShown = true;
 let logoImg = null, logoGlowImg = null;
 
 function makeEnv() {
   const pm = new THREE.PMREMGenerator(renderer);
-  const s = new THREE.Scene(); s.background = new THREE.Color(0x2a1a10);
+  const s = new THREE.Scene(); s.background = new THREE.Color(0x1a2338);
   const panel = (c, k, x, y, z, w, h) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide }));
     m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m);
@@ -306,7 +315,7 @@ async function initScene() {
   if (DEMO || GALLERY) {
     bgTex = canvasTex(512, 1024, (g, w, h) => {
       const gr = g.createRadialGradient(w / 2, h * 0.35, 20, w / 2, h * 0.45, h * 0.7);
-      gr.addColorStop(0, '#5a3a22'); gr.addColorStop(0.5, '#2c1a0e'); gr.addColorStop(1, '#120a05');
+      gr.addColorStop(0, '#1d4a6e'); gr.addColorStop(0.5, '#0d2340'); gr.addColorStop(1, '#050b1c');
       g.fillStyle = gr; g.fillRect(0, 0, w, h);
     });
   } else { bgTex = new THREE.VideoTexture(video); bgTex.colorSpace = THREE.SRGBColorSpace; }
@@ -347,10 +356,24 @@ async function initScene() {
 
   window.addEventListener('resize', resize);
   resize();
+  warmUp();
   sceneReady = true;
   updateArLoad();
   if (GALLERY) { startGallery(); return; }
   requestAnimationFrame(loop);
+}
+
+// biên dịch sẵn shader của hộp quà, món quà, hạt sáng… trong lúc màn chờ còn hiện (tránh khựng ở lần đầu)
+function warmUp() {
+  const tmp = [0, 9, 30, 55, 57, 66, 83].map((i) => { const g = buildGift(i); g.position.set(0, -9999, 0); scene.add(g); return g; });
+  giftBox.setGift(0); giftBox.gift.visible = true; giftBox.setOpacity(1); giftBox.lineMat.opacity = 1;
+  [rays, halo].forEach((m) => (m.material.opacity = 1));
+  card.draw(0, 0); card.mesh.visible = true;
+  try { renderer.compile(scene, cam); renderer.compile(ovScene, ovCam); renderer.render(scene, cam); } catch (e) { console.warn(e); }
+  tmp.forEach((g) => { scene.remove(g); disposeGift(g); });
+  giftBox.gift.visible = false; giftBox.setOpacity(0); giftBox.lineMat.opacity = 0;
+  [rays, halo].forEach((m) => (m.material.opacity = 0));
+  card.mesh.visible = false;
 }
 
 function resize() {
@@ -625,8 +648,8 @@ class GiftBox {
     const knot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), ribM); knot.position.y = 0.06; bow.add(knot);
     // thẻ quà có logo t90
     const tagTex = canvasTex(256, 160, (g, w, h) => {
-      g.fillStyle = '#24150c'; rrect(g, 4, 4, w - 8, h - 8, 26); g.fill();
-      g.strokeStyle = '#e8a33d'; g.lineWidth = 5; rrect(g, 10, 10, w - 20, h - 20, 22); g.stroke();
+      g.fillStyle = '#0b1a3a'; rrect(g, 4, 4, w - 8, h - 8, 26); g.fill();
+      g.strokeStyle = '#f5c451'; g.lineWidth = 5; rrect(g, 10, 10, w - 20, h - 20, 22); g.stroke();
       const lw = 150, lh = lw * logoImg.height / logoImg.width; g.drawImage(logoImg, (w - lw) / 2, (h - lh) / 2 - 4, lw, lh);
     });
     const tagM = mk({ map: tagTex, roughness: 0.6, side: THREE.DoubleSide });
@@ -678,44 +701,68 @@ class GreetingCard {
     this.cv.width = CW; this.cv.height = CH;
     g.clearRect(0, 0, CW, CH);
     // nền
-    const bg = g.createLinearGradient(0, 0, 0, CH); bg.addColorStop(0, 'rgba(48,29,16,.94)'); bg.addColorStop(1, 'rgba(28,16,8,.94)');
+    const bg = g.createLinearGradient(0, 0, CW, CH); bg.addColorStop(0, 'rgba(18,84,60,.95)'); bg.addColorStop(1, 'rgba(8,40,30,.95)');
     g.fillStyle = bg; rrect(g, 3 * S, 3 * S, CW - 6 * S, CH - 6 * S, 26 * S); g.fill();
-    g.strokeStyle = 'rgba(232,163,61,.85)'; g.lineWidth = 2.5 * S; rrect(g, 9 * S, 9 * S, CW - 18 * S, CH - 18 * S, 21 * S); g.stroke();
-    // sao nhỏ trang trí
-    g.fillStyle = 'rgba(255,243,220,.18)';
+    g.strokeStyle = 'rgba(245,196,81,.95)'; g.lineWidth = 2.5 * S; rrect(g, 9 * S, 9 * S, CW - 18 * S, CH - 18 * S, 21 * S); g.stroke();
+    // dải ruy băng đỏ chéo góc
+    g.save(); rrect(g, 3 * S, 3 * S, CW - 6 * S, CH - 6 * S, 26 * S); g.clip();
+    g.translate(CW - 34 * S, 34 * S); g.rotate(Math.PI / 4);
+    const rb = g.createLinearGradient(0, -14 * S, 0, 14 * S); rb.addColorStop(0, '#ff4d5e'); rb.addColorStop(1, '#a10f24');
+    g.fillStyle = rb; g.fillRect(-90 * S, -12 * S, 180 * S, 24 * S); g.fillStyle = 'rgba(245,196,81,.9)'; g.fillRect(-90 * S, -12 * S, 180 * S, 2 * S); g.fillRect(-90 * S, 10 * S, 180 * S, 2 * S);
+    g.restore();
+    // bông tuyết nhỏ trang trí
+    g.fillStyle = 'rgba(255,255,255,.16)';
     for (let i = 0; i < 18; i++) { const x = ((i * 97) % 100) / 100 * CW, y = ((i * 53) % 100) / 100 * CH; starPath(g, x, y, (4 + (i % 3) * 2) * S, (2 + (i % 3)) * S); g.fill(); }
     g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-    g.fillStyle = '#e8a33d'; g.font = `700 ${15 * S}px "T90R", sans-serif`;
+    g.fillStyle = '#f5c451'; g.font = `700 ${15 * S}px "T90R", sans-serif`;
     g.fillText(`MÓN QUÀ SỐ ${idx + 1}/${GIFTS.length}`, pad, 44 * S);
-    g.fillStyle = '#fff3dc'; g.font = `700 ${28 * S}px "T90R", sans-serif`;
+    g.fillStyle = '#ffffff'; g.font = `700 ${28 * S}px "T90R", sans-serif`;
     let ns = 28; while (ns > 18 && g.measureText(d.n).width > CW - pad * 2) { ns -= 1; g.font = `700 ${ns * S}px "T90R", sans-serif`; }
     g.fillText(d.n, pad, 80 * S);
-    g.fillStyle = 'rgba(255,243,220,.92)'; g.font = `400 ${21 * S}px "T90R", sans-serif`;
+    g.fillStyle = 'rgba(240,250,255,.94)'; g.font = `400 ${21 * S}px "T90R", sans-serif`;
     lines.forEach((l, i) => g.fillText(l, pad, (114 + i * 29) * S));
     // chân thiệp
     const fy = CH - 26 * S;
-    g.fillStyle = 'rgba(232,163,61,.35)'; g.fillRect(pad, fy - 22 * S, CW - pad * 2, 1.5 * S);
-    g.fillStyle = '#e8a33d'; g.font = `700 ${15 * S}px "T90R", sans-serif`;
+    g.fillStyle = 'rgba(245,196,81,.4)'; g.fillRect(pad, fy - 22 * S, CW - pad * 2, 1.5 * S);
+    g.fillStyle = '#f5c451'; g.font = `700 ${15 * S}px "T90R", sans-serif`;
     g.fillText('Giáng sinh an lành · t90', pad, fy);
-    g.textAlign = 'right'; g.fillStyle = 'rgba(255,243,220,.6)'; g.font = `400 ${14 * S}px "T90R", sans-serif`;
+    g.textAlign = 'right'; g.fillStyle = 'rgba(240,250,255,.65)'; g.font = `400 ${14 * S}px "T90R", sans-serif`;
     g.fillText(`Bạn đã mở ${opened}/${GIFTS.length} món`, CW - pad, fy);
     this.tex.needsUpdate = true;
     this.aspect = CH / CW;
+    this.side = null;
     this.layout();
   }
   layout() {
-    const w = Math.min(W - 24, 460);
-    this.w = w;
-    this.mesh.scale.set(w, w * (this.aspect || 0.5), 1);
-    const wide = W > H * 1.2 && W > 760; // màn ngang: đặt thiệp sang góc phải để không che món quà
-    this.x = wide ? W / 2 - w / 2 - 20 : 0;
-    this.baseY = wide ? -H / 2 + 24 + (w * (this.aspect || 0.5)) / 2 : -H / 2 + 126 + safeBottom() + (w * (this.aspect || 0.5)) / 2;
+    const w = Math.min(W - 32, 420);
+    this.w = w; this.hgt = w * (this.aspect || 0.5);
+    this.wide = W > H * 1.2 && W > 760; // màn ngang: thiệp ở góc phải
+    this.topY = H / 2 - safeTop() - (W <= 420 ? 120 : 72) - this.hgt / 2;
+    this.botY = -H / 2 + 172 + safeBottom() + this.hgt / 2;
+    if (this.y === undefined) this.y = this.botY;
+  }
+  // đặt thiệp ở phía (trên/dưới) còn nhiều chỗ trống hơn để không che món quà
+  place(gy, gr) {
+    if (this.wide) { this.side = 'corner'; return; }
+    const spaceTop = (this.topY - this.hgt / 2) - (gy + gr), spaceBot = (gy - gr) - (this.botY + this.hgt / 2);
+    if (!this.side) this.side = spaceBot >= spaceTop ? 'bot' : 'top';
+    else if (this.side === 'bot' && spaceTop > spaceBot + 50) this.side = 'top';
+    else if (this.side === 'top' && spaceBot > spaceTop + 50) this.side = 'bot';
   }
   update(dt) {
-    this.k += (this.target - this.k) * (1 - Math.pow(0.0015, dt));
-    this.mesh.visible = this.k > 0.01;
-    this.mesh.material.opacity = Math.min(1, this.k * 1.2);
-    this.mesh.position.set(this.x || 0, this.baseY - (1 - this.k) * 40, 2);
+    const prevK = this.k;
+    this.k += (this.target - this.k) * (1 - Math.pow(0.003, dt));
+    if (prevK < 0.02 && this.target === 1) this.y = this.side === 'top' ? this.topY : this.botY; // hiện ra tại chỗ, không trượt từ phía kia
+    const ty = this.wide ? -H / 2 + 24 + this.hgt / 2 : this.side === 'top' ? this.topY : this.botY;
+    this.y += (ty - this.y) * (1 - Math.pow(0.004, dt));
+    const x = this.wide ? W / 2 - this.w / 2 - 20 : 0;
+    const k = this.k, pop = 1 - Math.pow(1 - k, 3);
+    this.mesh.visible = k > 0.01;
+    this.mesh.material.opacity = Math.min(1, k * 1.3);
+    const sc = 0.82 + 0.18 * pop + Math.sin(Math.min(1, k) * Math.PI) * 0.04;
+    this.mesh.scale.set(this.w * sc, this.hgt * sc, 1);
+    this.mesh.rotation.z = (1 - pop) * (this.side === 'top' ? -0.06 : 0.06);
+    this.mesh.position.set(x, this.y + (1 - pop) * (this.side === 'top' ? 30 : -30), 2);
   }
 }
 function safeBottom() { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sab')) || 0; }
@@ -799,7 +846,7 @@ function handleResult(raw, wl) {
 // tay giả lập: mở quà, ngắm 5 giây, nắm tay, xoè ra mở món tiếp theo
 function demoPose(t) {
   const size = Math.min(W * 0.4, H * 0.24);
-  const center = new THREE.Vector2(Math.sin(t * 0.5) * W * 0.05, H * 0.02 + Math.sin(t * 0.7) * 10);
+  const center = new THREE.Vector2(Math.sin(t * 0.5) * W * 0.05, H * (+(params.get('handy') || 0.02)) + Math.sin(t * 0.7) * 10); // ?handy=-0.2 : tay thấp
   hand.target = { center, ang: Math.sin(t * 0.6) * 0.06, size, palm: center.clone().add(new THREE.Vector2(0, -size * 0.45)), tx: Math.sin(t * 0.7) * 0.1, ty: Math.sin(t * 0.5) * 0.2 };
   if (!hand.init) { hand.pos.copy(center); hand.size = size; hand.palm.copy(hand.target.palm); hand.init = true; }
   hand.present = true; hand.lastSeen = performance.now();
@@ -938,6 +985,7 @@ function frame(dt, now, draw) {
   renderer.render(scene, cam);
   renderer.clearDepth();
   renderer.render(ovScene, ovCam);
+  if (DEMO || video.readyState >= 2) warmFrames++;
   if (captureNext) { captureNext = false; canvas.toBlob((blob) => { if (blob) openPreview(blob, 'image'); }, 'image/jpeg', 0.92); }
 }
 
@@ -1034,6 +1082,7 @@ function updateVisuals(dt, visible) {
   particles.target.set(hand.palm.x, hand.palm.y, 0);
   particles.update(dt, gb.computeTargets());
   snow.update(dt, st.time);
+  card.place(gc.y, s * 0.75);
   card.update(dt);
   flashMesh.material.opacity *= Math.pow(0.02, dt);
 }
@@ -1049,26 +1098,28 @@ function setHint(msg) {
   if (msg) hintText.textContent = msg;
 }
 let arLoadKey = '';
-function updateArLoad() {
-  let text = '', p = -1;
+function updateArLoad(force) {
+  let text = '';
   if (arLoading.cam) text = 'Đang mở camera…';
-  else if (!sceneReady) text = 'Đang chuẩn bị quà…';
-  else if (!modelReady) {
-    text = modelError ? 'Không tải được bộ nhận diện. Kiểm tra mạng rồi tải lại trang.' : (modelProgress < 0.8 ? 'Đang tải bộ nhận diện bàn tay…' : 'Đang khởi động AR…');
-    p = modelProgress;
-  }
-  const key = text + '|' + (p < 0 ? '' : Math.round(p * 100));
-  if (key === arLoadKey) return; arLoadKey = key;
+  else if (!sceneReady) text = 'Đang gói quà…';
+  else if (!modelReady) text = modelError ? 'Không tải được bộ nhận diện. Kiểm tra mạng rồi tải lại trang.' : (modelProgress < 0.8 ? 'Đang tải bộ nhận diện bàn tay…' : 'Đang khởi động AR…');
+  else if (warmFrames < 18) text = 'Đang thắp đèn cây thông…';
+  const p = (arLoading.cam ? 0 : 0.12) + 0.55 * modelProgress + (sceneReady ? 0.15 : 0) + 0.18 * Math.min(1, warmFrames / 18);
+  const key = text + '|' + Math.round(p * 50);
+  if (key === arLoadKey && !force) return; arLoadKey = key;
   const el = $('arLoad');
-  el.hidden = !text;
-  el.classList.toggle('solid', arLoading.cam);
-  $('arLoadText').textContent = text;
-  $('arLoadBar').parentElement.hidden = p < 0;
-  if (p >= 0) $('arLoadBar').style.width = Math.max(4, p * 100).toFixed(0) + '%';
+  const show = !!text;
+  if (show && !arLoadShown) { el.classList.remove('gone'); loadFx.start(); }
+  if (!show && arLoadShown) { el.classList.add('gone'); setTimeout(() => { if (el.classList.contains('gone')) loadFx.stop(); }, 900); }
+  if (show) loadFx.start();
+  arLoadShown = show;
+  loadFx.setProgress(p);
+  if (text) $('arLoadText').textContent = text;
+  $('arLoadPct').textContent = Math.round(Math.min(1, p) * 100) + '%';
 }
 function updateHud(visible) {
   updateArLoad();
-  const loading = !$('arLoad').hidden;
+  const loading = arLoadShown && !$('arLoad').hidden;
   const P = st.phase;
   guide.classList.toggle('hide', visible || DEMO || loading || P !== 'idle');
   $('nextBtn').classList.toggle('show', P === 'show' && st.t > 1.5);

@@ -18,6 +18,7 @@ Toàn bộ 100 món quà được dựng bằng code three.js trong `gifts.js` (
 - `?gift=37` : luôn ra món số 37 (rồi tăng dần)
 - `?gallery&page=0` … `page=4` : xem 20 món một trang
 - `?cam=back` : mở camera sau
+- `?handy=-0.2` : (cùng `?demo`) đặt tay giả lập thấp hơn để thử vị trí thiệp
 - `?debug` : biến `window.__ar` để kiểm tra, `__ar.advance(giây)` tua nhanh kịch bản
 
 ## Kỹ thuật
@@ -25,5 +26,5 @@ Toàn bộ 100 món quà được dựng bằng code three.js trong `gifts.js` (
 - MediaPipe Hand Landmarker (`lib/`, tự host) chạy trong Web Worker (`detector.worker.js`), tự chuyển về luồng chính nếu trình duyệt không hỗ trợ; three.js r160.
 - Toạ độ bàn tay lọc rung bằng One Euro filter.
 - Âm thanh chuông tự tổng hợp bằng Web Audio (nút loa góc phải để tắt).
-- Thương hiệu: logo và font t90 Round lấy từ bộ nhận diện t90 v3.
+- Thương hiệu: logo và font t90 Round từ bộ nhận diện t90 v3, phối màu Noel (xanh đêm, xanh thông, đỏ, vàng, trắng tuyết). Màn chào và màn chờ có cây thông hạt sáng (`fx.js`) thắp đèn theo tiến độ tải.
 - Cần HTTPS để mở camera. Chạy thử local: `python3 -m http.server` rồi mở `http://localhost:8000`.

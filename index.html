@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#24150c">
+<meta name="theme-color" content="#061229">
 <title>Hộp quà Noel AR · t90</title>
 <meta name="description" content="Đưa bàn tay vào camera, hạt sáng bay tới thành hộp quà, hộp bung ra và tặng bạn 1 trong 100 món quà 3D kèm lời chúc Giáng sinh.">
 <meta property="og:title" content="Hộp quà Noel AR · t90">
@@ -19,21 +19,23 @@
 
 <!-- MÀN 1: LANDING -->
 <section id="landing" class="screen active">
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
   <canvas id="landSnow" aria-hidden="true"></canvas>
   <div class="land-inner">
     <img class="land-logo" src="assets/logo-glow.png" alt="t90">
+    <div class="hero"><canvas id="heroTree" aria-hidden="true"></canvas></div>
     <p class="land-kicker">Giáng sinh 2026</p>
-    <h1 class="land-title">Hộp quà <span>Noel</span> AR</h1>
+    <h1 class="land-title"><span>Hộp quà</span> <span class="red">Noel</span> <span class="gold">AR</span></h1>
     <p class="land-sub">100 món quà 3D · 100 lời chúc. Bạn sẽ nhận được món nào?</p>
 
     <ol class="steps">
-      <li><b>1</b><span>Bấm <em>Mở hộp quà</em> và cho phép dùng camera.</span></li>
-      <li><b>2</b><span>Đưa bàn tay vào khung hình, xoè tay và giữ yên: hạt sáng sẽ gom lại thành hộp quà.</span></li>
-      <li><b>3</b><span>Hộp bung ra tặng bạn một món quà. <em>Nắm tay</em> để cất, <em>xoè</em> ra mở món mới.</span></li>
+      <li><b>1</b><span>Bấm <em>Mở hộp quà</em>, cho phép dùng camera.</span></li>
+      <li><b>2</b><span>Xoè tay trước camera và giữ yên: hạt sáng sẽ gom thành hộp quà.</span></li>
+      <li><b>3</b><span><em>Nắm tay</em> để cất quà, <em>xoè</em> ra mở món mới.</span></li>
     </ol>
 
-    <button id="startBtn" class="btn-primary">Mở hộp quà</button>
-    <div class="load" id="loadBox"><div class="load-bar"><i id="loadBar"></i></div><span id="loadText">Đang tải bộ nhận diện bàn tay…</span></div>
+    <button id="startBtn" class="btn-primary"><span>Mở hộp quà</span></button>
+    <div class="load" id="loadBox"><span id="loadText">Đang thắp đèn cây thông…</span></div>
     <p class="land-meta">t90 · Tap. Play. Done.</p>
   </div>
 </section>
@@ -41,11 +43,14 @@
 <!-- MÀN 2: AR -->
 <section id="ar" class="screen">
   <canvas id="stage"></canvas>
-  <div class="ar-load solid" id="arLoad">
-    <img src="assets/logo-glow.png" alt="" class="ar-load-logo">
-    <div class="spinner" aria-hidden="true"></div>
-    <p id="arLoadText">Đang mở camera…</p>
-    <div class="load-bar"><i id="arLoadBar"></i></div>
+  <div class="ar-load" id="arLoad">
+    <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+    <canvas id="loadTree" aria-hidden="true"></canvas>
+    <div class="ar-load-info">
+      <img src="assets/logo-glow.png" alt="" class="ar-load-logo">
+      <p id="arLoadText">Đang mở camera…</p>
+      <b id="arLoadPct">0%</b>
+    </div>
   </div>
   <div class="hud-top">
     <div class="hint" id="hint"><span class="hand-ico" aria-hidden="true"></span><span id="hintText">Đưa bàn tay vào khung hình</span></div>
@@ -77,22 +82,6 @@
   </div>
 </section>
 
-<script>
-// tuyết rơi nhẹ ở màn chào
-(() => {
-  const cv = document.getElementById('landSnow'), g = cv.getContext('2d');
-  let w, h, flakes = [];
-  const fit = () => { const r = Math.min(devicePixelRatio || 1, 2); w = cv.width = innerWidth * r; h = cv.height = innerHeight * r; flakes = Array.from({ length: 90 }, () => ({ x: Math.random() * w, y: Math.random() * h, r: (1 + Math.random() * 3) * r, s: (0.3 + Math.random()) * r, p: Math.random() * 6 })); };
-  fit(); addEventListener('resize', fit);
-  const tick = (t) => {
-    if (!document.getElementById('landing').classList.contains('active')) return requestAnimationFrame(tick);
-    g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(255,243,220,.75)';
-    for (const f of flakes) { f.y += f.s; f.x += Math.sin(t / 1200 + f.p) * 0.3; if (f.y > h) { f.y = -5; f.x = Math.random() * w; } g.beginPath(); g.arc(f.x, f.y, f.r, 0, 6.283); g.fill(); }
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-})();
-</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
